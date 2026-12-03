@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+         background: #f5f6f8; color: #222; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px 16px 120px; }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #666; margin-bottom: 12px; }
+  .prize { background: #fff3cd; border: 2px solid #f0b400; border-radius: 12px; padding: 12px 14px;
+           font-weight: 700; font-size: 18px; margin-bottom: 14px; text-align: center; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .center { text-align: center; }
+  .big { font-size: 22px; font-weight: 700; margin: 8px 0; }
+  .muted { color: #777; }
+  .qno { font-size: 14px; color: #666; display: flex; justify-content: space-between; }
+  .qtext { font-size: 21px; font-weight: 700; line-height: 1.45; margin: 10px 0 18px; }
+  .opt { display: flex; align-items: center; gap: 12px; width: 100%; border: 3px solid transparent; border-radius: 14px;
+         padding: 16px; margin-bottom: 12px; font-size: 18px; text-align: left; cursor: pointer; color: #222;
+         transition: transform .05s; min-height: 64px; font-family: inherit; }
+  .opt:active { transform: scale(.98); }
+  .opt .L { flex: none; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.85);
+            display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .oA { background: #e3f2fd; } .oB { background: #e8f5e9; } .oC { background: #fff8e1; } .oD { background: #fce4ec; }
+  .opt.sel { border-color: #1f3b73; box-shadow: 0 0 0 2px #1f3b73 inset; font-weight: 700; }
+  .opt[disabled] { cursor: default; opacity: .55; }
+  .opt.mine { opacity: 1; border-color: #1f3b73; }
+  .opt.right { opacity: 1; border-color: #2e7d32; }
+  .opt .tag { margin-left: auto; font-size: 14px; font-weight: 700; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+         box-shadow: 0 -2px 8px rgba(0,0,0,.08); }
+  .bar .in { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+  .btn { flex: 1; border: 0; border-radius: 12px; padding: 16px; font-size: 18px; font-weight: 700; color: #fff;
+         background: #1f3b73; font-family: inherit; }
+  .btn[disabled] { background: #c5cad3; }
+  .btn.go { background: #e8590c; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.03); } }
+  .status { font-size: 15px; color: #555; flex: 1.2; }
+  .result { margin-top: 6px; padding: 12px; border-radius: 12px; font-size: 18px; font-weight: 700; text-align: center; }
+  .ok { background: #e8f5e9; color: #2e7d32; } .ng { background: #fdecea; color: #c62828; }
+  .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #333; color: #fff;
+           padding: 10px 16px; border-radius: 10px; font-size: 15px; display: none; z-index: 9; }
+</style>
+</head>
+<body data-token="<?= token ?>">
+<div class="wrap">
+  <header><span><?= eventName ?> <small style="color:#aaa"><?= appVersion ?></small></span><span id="who"></span></header>
+  <div id="prize" class="prize" style="display:none"></div>
+  <div id="main" class="card center"><div class="big">載入中…</div></div>
+</div>
+<div class="bar" id="bar" style="display:none"><div class="in" id="barIn"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var TOKEN = document.body.getAttribute('data-token');
+var POLL_IDLE = 2000, POLL_ANSWERING = 4000;
+
+var S = {
+  state: null,         // 最近一次伺服器狀態
+  recvAt: 0,           // 收到狀態的本機時間（換算伺服器時間）
+  viewSeq: null,       // 使用者畫面上的題序
+  snap: null,          // 畫面題目的最後快照（含自己的作答與正確答案）
+  selected: null,
+  submitting: false,
+  key: '',
+  pollTimer: null
+};
+
+// ---------- 伺服器呼叫（失敗自動重試） ----------
+function run(name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[name].apply(r, args);
+  });
+}
+function runRetry(name, args, tries) {
+  tries = tries || 5;
+  var delay = 500;
+  return new Promise(function (resolve, reject) {
+    (function attempt(n) {
+      run.apply(null, [name].concat(args)).then(resolve, function (err) {
+        if (n <= 1) return reject(err);
+        setTimeout(function () { attempt(n - 1); }, delay + Math.random() * 300);
+        delay *= 2;
+      });
+    })(tries);
+  });
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 2500);
+}
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function serverNow() { return S.state ? S.state.serverNow + (Date.now() - S.recvAt) : Date.now(); }
+
+
+// ---------- 輪詢 ----------
+function schedulePoll() {
+  clearTimeout(S.pollTimer);
+  if (S.dead) return;
+  var answering = S.state && S.state.current && S.viewSeq === S.state.current.seq &&
+                  S.state.current.accepting && !S.state.myAnswer.answered;
+  var base = answering ? POLL_ANSWERING : POLL_IDLE;
+  S.pollTimer = setTimeout(poll, base + Math.random() * 500);
+}
+
+function poll() {
+  runRetry('getPlayerState', [TOKEN], 3).then(apply, function () {}).then(schedulePoll);
+}
+
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') { clearTimeout(S.pollTimer); poll(); }
+});
+
+// ---------- 狀態處理 ----------
+function apply(st) {
+  if (!st) return;
+  if (!st.ok) {
+    document.getElementById('bar').style.display = 'none';
+    var m = document.getElementById('main');
+    m.innerHTML = '';
+    m.appendChild(el('div', 'big', '連結無效，請洽工作人員'));
+    S.dead = true;
+    clearTimeout(S.pollTimer);
+    return;
+  }
+  S.state = st; S.recvAt = Date.now();
+  document.getElementById('who').textContent = st.name;
+
+  var p = document.getElementById('prize');
+  if (st.prize) { p.textContent = '🎉 恭喜獲得 ' + st.prize.prize; p.style.display = 'block'; }
+  else p.style.display = 'none';
+
+  var cur = st.current;
+  if (!cur) { S.viewSeq = null; S.snap = null; }
+  else {
+    if (S.viewSeq === null || cur.seq < S.viewSeq) {   // 首次進入、重新進入、主持人倒退
+      S.viewSeq = cur.seq; S.selected = null;
+    }
+    if (cur.seq === S.viewSeq) {
+      if (S.snap && S.snap.q.seq === cur.seq && S.snap.my.answered && !st.myAnswer.answered && cur.accepting) {
+        S.selected = null;   // 主持人倒退後本題作答已作廢，可重答
+      }
+      S.snap = { q: cur, my: st.myAnswer, correct: st.correctAnswer };
+    }
+  }
+  render();
+}
+
+function goNext() {
+  if (!S.state || !S.state.current) return;
+  S.viewSeq = S.state.current.seq;
+  S.selected = null;
+  apply(S.state);
+}
+
+// ---------- 畫面 ----------
+function mode() {
+  var st = S.state, cur = st.current;
+  if (!cur) return 'wait';
+  var snap = S.snap;
+  if (snap.my.answered) return 'answered';
+  if (cur.seq === S.viewSeq && cur.accepting) return 'answering';
+  return 'closed';
+}
+
+function render() {
+  var st = S.state, m = mode();
+  var nextReady = !!(st.current && S.viewSeq !== null && st.current.seq > S.viewSeq);
+  var snap = S.snap;
+  var key = [m, S.viewSeq, snap && snap.my.choice, snap && snap.correct, nextReady].join('|');
+  if (key === S.key && m !== 'answering') { updateBar(m, nextReady); return; }
+  if (key === S.key && m === 'answering') { return; }   // 保留使用者選取
+  S.key = key;
+
+  var main = document.getElementById('main');
+  main.innerHTML = '';
+  main.className = 'card';
+
+  if (m === 'wait') {
+    main.className = 'card center';
+    main.appendChild(el('div', 'big', '歡迎，' + st.name));
+    main.appendChild(el('div', 'muted', '請等待主持人出題'));
+    updateBar(m, false);
+    return;
+  }
+
+  var q = snap.q;
+  var head = el('div', 'qno');
+  head.appendChild(el('span', '', '第 ' + q.seq + ' 題'));
+  main.appendChild(head);
+  main.appendChild(el('div', 'qtext', q.text));
+
+  ['A', 'B', 'C', 'D'].forEach(function (c) {
+    var b = el('button', 'opt o' + c);
+    var L = el('span', 'L', c);
+    b.appendChild(L);
+    b.appendChild(el('span', '', q.options[c]));
+    if (m === 'answering') {
+      if (S.selected === c) b.classList.add('sel');
+      b.onclick = function () {
+        if (S.submitting) return;
+        S.selected = c;
+        Array.prototype.forEach.call(main.querySelectorAll('.opt'), function (x) { x.classList.remove('sel'); });
+        b.classList.add('sel');
+        updateBar(m, false);
+      };
+    } else {
+      b.disabled = true;
+      if (snap.my.choice === c) { b.classList.add('mine'); b.appendChild(el('span', 'tag', '你的答案')); }
+      if (snap.correct === c) { b.classList.add('right'); if (snap.my.choice !== c) b.appendChild(el('span', 'tag', '✔ 正確')); }
+    }
+    main.appendChild(b);
+  });
+
+  if (snap.correct) {
+    if (snap.my.answered) {
+      var good = snap.my.choice === snap.correct;
+      main.appendChild(el('div', 'result ' + (good ? 'ok' : 'ng'),
+        good ? '答對了 ✓' : '答錯了 ✗　正確答案 ' + snap.correct));
+    } else {
+      main.appendChild(el('div', 'result ng', '未作答　正確答案 ' + snap.correct));
+    }
+  }
+
+  updateBar(m, nextReady);
+}
+
+function updateBar(m, nextReady) {
+  var bar = document.getElementById('bar'), inn = document.getElementById('barIn');
+  var bk = [m, nextReady, S.submitting, S.selected, S.snap && S.snap.my.choice].join('|');
+  if (bk === S.barKey) return;          // 內容沒變就不重建，避免點擊落空
+  S.barKey = bk;
+  inn.innerHTML = '';
+  if (m === 'wait') { bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  if (m === 'answering') {
+    var b = el('button', 'btn', S.submitting ? '送出中…' : '送出答案');
+    b.disabled = !S.selected || S.submitting;
+    b.onclick = submit;
+    inn.appendChild(b);
+    return;
+  }
+  var txt;
+  if (m === 'answered') txt = '已回答：' + S.snap.my.choice;
+  else txt = '本題已截止';
+  if (!nextReady) txt += '\n等待主持人下一題';
+  var s = el('div', 'status', txt); s.style.whiteSpace = 'pre-line';
+  inn.appendChild(s);
+  var n = el('button', 'btn' + (nextReady ? ' go' : ''), '下一題 ▶');
+  n.disabled = !nextReady;
+  n.onclick = goNext;
+  inn.appendChild(n);
+}
+
+function submit() {
+  if (!S.selected || S.submitting) return;
+  var seq = S.viewSeq, choice = S.selected;
+  S.submitting = true; updateBar('answering', false);
+  runRetry('submitAnswer', [TOKEN, seq, choice], 5).then(function (res) {
+    S.submitting = false;
+    if (res.ok || res.reason === 'already') {
+      var mine = res.choice || choice;
+      S.state.myAnswer = { answered: true, choice: mine, isCorrect: null };
+      S.snap.my = S.state.myAnswer;
+    } else if (res.reason === 'closed' || res.reason === 'timeout') {
+      toast('本題已截止');
+      S.state.current.accepting = false;
+    } else {
+      toast('送出失敗，請再按一次');
+    }
+    S.key = ''; render();
+  }, function () {
+    S.submitting = false;
+    toast('送出失敗，請再按一次');
+    updateBar('answering', false);
+  });
+}
+
+// ---------- 啟動 ----------
+runRetry('playerEnter', [TOKEN], 5).then(apply, function () {
+  document.getElementById('main').innerHTML = '<div class="big">連線失敗，請重新整理</div>';
+}).then(function () { if (S.state && S.state.ok) schedulePoll(); });
+</script>
+</body>
+</html>

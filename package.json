@@ -1,0 +1,14 @@
+{
+  "name": "qa-luck-draw",
+  "version": "1.4.0",
+  "private": true,
+  "description": "內部活動即時問答抽獎系統（Google Apps Script + Google Sheets）",
+  "scripts": {
+    "test": "node test/test.js",
+    "serve": "node test/server.js"
+  },
+  "devDependencies": {
+    "jszip": "3.10.1",
+    "qrcode-generator": "1.4.4"
+  }
+}

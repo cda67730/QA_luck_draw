@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+         background: #f5f7fb; color: #1d2433; }
+  .top { display: flex; align-items: center; gap: 16px; padding: 14px 28px; background: #fff; font-size: 18px;
+         border-bottom: 1px solid #e3e8f2; }
+  .top .title { font-weight: 800; font-size: 22px; flex: 1; }
+  .top .meta { color: #5b6b8a; }
+  .top button { font-size: 16px; }
+  main { padding: 28px; min-height: calc(100vh - 150px); }
+  .qno { font-size: 22px; color: #5b6b8a; margin-bottom: 8px; }
+  .qtext { font-size: 44px; font-weight: 800; line-height: 1.3; margin-bottom: 28px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .opt { border-radius: 16px; padding: 22px 24px; font-size: 30px; font-weight: 700; color: #1d2433;
+         display: flex; align-items: center; gap: 16px; border: 5px solid transparent; position: relative;
+         box-shadow: 0 1px 3px rgba(20,40,80,.08); }
+  .opt .L { width: 52px; height: 52px; flex: none; border-radius: 50%; background: rgba(255,255,255,.9);
+            display: flex; align-items: center; justify-content: center; font-weight: 900; }
+  .oA { background: #e3f2fd; } .oB { background: #e8f5e9; } .oC { background: #fff8e1; } .oD { background: #fce4ec; }
+  .opt.dim { opacity: .45; }
+  .opt.right { border-color: #2e9e5b; box-shadow: 0 0 0 3px #2e9e5b; }
+  .opt .cnt { margin-left: auto; font-size: 22px; color: #555; }
+  .opt .ok { position: absolute; top: -16px; right: -10px; background: #2e9e5b; color: #fff; border-radius: 20px;
+             padding: 4px 14px; font-size: 20px; }
+  .info { margin-top: 24px; font-size: 26px; color: #5b6b8a; display: flex; gap: 32px; align-items: center; }
+  .info b { color: #1d2433; font-size: 34px; }
+  .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
+  .split .qtext { font-size: 34px; }
+  .split .opt { font-size: 24px; padding: 16px 18px; }
+  .list { background: #fff; border: 1px solid #e3e8f2; border-radius: 16px; padding: 18px 20px;
+          max-height: calc(100vh - 260px); overflow: auto; }
+  .list h3 { margin: 0 0 6px; font-size: 26px; }
+  .list .sub { color: #5b6b8a; font-size: 16px; margin-bottom: 12px; }
+  .row { display: grid; grid-template-columns: 52px 1fr 90px 80px; gap: 8px; padding: 9px 4px;
+         border-bottom: 1px solid #edf0f6; font-size: 22px; align-items: center; }
+  .row .n { color: #8a97b1; font-weight: 800; }
+  .row .e, .row .t { color: #8a97b1; font-size: 17px; text-align: right; }
+  .row.top3 .n { color: #e8590c; }
+  .empty { color: #8a97b1; font-size: 20px; padding: 20px 0; }
+  .winner { text-align: center; padding-top: 30px; }
+  .winner .pz { font-size: 30px; color: #b7791f; margin-bottom: 10px; font-weight: 700; }
+  .winner .names { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin: 34px 0; }
+  .winner .nm { background: #fff; color: #1d2433; border: 3px solid #f0b400; border-radius: 20px; padding: 26px 40px;
+                font-size: 56px; font-weight: 900; box-shadow: 0 8px 30px rgba(240,180,0,.25); }
+  .winner .nm small { display: block; font-size: 22px; color: #667; font-weight: 600; margin-top: 4px; }
+  .winner .note { font-size: 22px; color: #5b6b8a; }
+  .roll { font-size: 80px; font-weight: 900; margin: 60px 0; color: #e8590c; min-height: 100px; }
+  .bar { position: sticky; bottom: 0; display: flex; gap: 14px; padding: 16px 28px; background: #fff; flex-wrap: wrap;
+         border-top: 1px solid #e3e8f2; box-shadow: 0 -2px 10px rgba(20,40,80,.05); }
+  .bar .sp { flex: 1; }
+  button { font-family: inherit; border: 0; border-radius: 12px; padding: 14px 22px; font-size: 20px; font-weight: 700;
+           cursor: pointer; background: #e6ebf5; color: #1f3b73; }
+  button.primary { background: #e8590c; color: #fff; }
+  button.draw { background: #f0b400; color: #1d2433; }
+  button:disabled { opacity: .45; cursor: default; }
+  .center { text-align: center; padding-top: 80px; }
+  .center .big { font-size: 52px; font-weight: 800; margin-bottom: 20px; }
+  .center .info { justify-content: center; }
+  .rank .row { grid-template-columns: 60px 1fr 120px 140px; }
+  .modal { position: fixed; inset: 0; background: rgba(20,30,50,.45); display: none; align-items: center; justify-content: center; z-index: 9; }
+  .modal .box { background: #fff; color: #222; border-radius: 16px; padding: 28px; width: 520px; font-size: 20px; }
+  .modal .act { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+  .modal .act button { background: #e6ebf5; color: #222; }
+  .modal .act button.primary { background: #e8590c; color: #fff; }
+  .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: #c62828; color: #fff;
+           padding: 14px 24px; border-radius: 12px; font-size: 20px; display: none; z-index: 10; }
+</style>
+</head>
+<body data-key="<?= hostKey ?>">
+<div class="top">
+  <div class="title"><?= eventName ?></div>
+  <div class="meta" id="meta"></div>
+  <button id="btnRefresh" title="快捷鍵 R">⟳ 重新整理</button>
+  <div class="meta" id="upd"></div>
+  <div class="meta" style="font-size:13px"><?= appVersion ?></div>
+</div>
+<main id="main"><div class="center"><div class="big">載入中…</div></div></main>
+<div class="bar" id="bar"></div>
+<div class="modal" id="modal"><div class="box"><div id="mText"></div>
+  <div class="act"><button id="mNo">取消</button><button class="primary" id="mYes">確定</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var KEY = document.body.getAttribute('data-key');
+var H = { data: null, busy: false, lastCorrect: [] };
+
+function run(name) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[name].apply(r, args);
+  });
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500);
+}
+function confirmBox(text) {
+  return new Promise(function (resolve) {
+    var m = document.getElementById('modal');
+    document.getElementById('mText').textContent = text;
+    m.style.display = 'flex';
+    document.getElementById('mYes').onclick = function () { m.style.display = 'none'; resolve(true); };
+    document.getElementById('mNo').onclick = function () { m.style.display = 'none'; resolve(false); };
+  });
+}
+
+function call(name, args, after) {
+  if (H.busy) return;
+  H.busy = true; setBusy(true);
+  run.apply(null, [name, KEY].concat(args || [])).then(function (d) {
+    H.busy = false; setBusy(false);
+    show(d, after);
+  }, function (err) {
+    H.busy = false; setBusy(false);
+    toast((err && err.message) || '操作失敗，請重試');
+  });
+}
+function setBusy(b) {
+  Array.prototype.forEach.call(document.querySelectorAll('button'), function (x) {
+    if (x.closest('.modal')) return;
+    x.disabled = b || x.dataset.off === '1';
+  });
+}
+function refresh() { call('hostGetState', []); }
+
+document.getElementById('btnRefresh').onclick = refresh;
+document.addEventListener('keydown', function (e) {
+  if (document.getElementById('modal').style.display === 'flex') return;
+  if (e.key === 'r' || e.key === 'R' || e.key === ' ') { e.preventDefault(); refresh(); }
+});
+
+function show(d, after) {
+  H.data = d;
+  var st = d.state, cur = d.current;
+  var total = d.questions.length;
+  document.getElementById('meta').textContent =
+    (cur ? '第 ' + cur.seq + ' / ' + total + ' 題　' : '共 ' + total + ' 題　') +
+    '已進入 ' + d.enteredCount + ' / ' + d.totalPeople;
+  var now = new Date();
+  document.getElementById('upd').textContent = '最後更新 ' +
+    [now.getHours(), now.getMinutes(), now.getSeconds()].map(function (n) { return ('0' + n).slice(-2); }).join(':');
+  if (cur && cur.correctList && st.phase === 'revealed') H.lastCorrect = cur.correctList.map(function (x) { return x.name; });
+
+  var main = document.getElementById('main'), bar = document.getElementById('bar');
+  main.innerHTML = ''; bar.innerHTML = '';
+
+  if (st.phase === 'idle') {
+    var c = el('div', 'center');
+    c.appendChild(el('div', 'big', '準備開始'));
+    c.appendChild(el('div', 'info', '共 ' + total + ' 題，已進入 ' + d.enteredCount + ' 人'));
+    main.appendChild(c);
+    bar.appendChild(el('div', 'sp'));
+    addBtn(bar, '出第一題 ▶', 'primary', function () { call('hostOpen', [d.nextSeq]); }, !d.nextSeq);
+    return;
+  }
+  if (st.phase === 'ended') { renderEnded(d, main, bar); return; }
+  if (st.phase === 'open' || st.phase === 'closing') { renderOpen(d, main, bar); return; }
+  if (st.phase === 'revealed') { renderRevealed(d, main, bar); return; }
+  if (st.phase === 'drawn') { renderDrawn(d, main, bar, after === 'animate'); return; }
+}
+
+function addBtn(bar, text, cls, fn, off) {
+  var b = el('button', cls || '', text);
+  b.onclick = fn;
+  if (off) { b.dataset.off = '1'; b.disabled = true; }
+  bar.appendChild(b);
+  return b;
+}
+function backBtn(bar, msg) {
+  addBtn(bar, '◀ 倒退', '', function () {
+    confirmBox(msg).then(function (ok) { if (ok) call('hostBack', []); });
+  });
+}
+function opts(cur, showAnswer) {
+  var g = el('div', 'opts');
+  ['A', 'B', 'C', 'D'].forEach(function (c) {
+    var o = el('div', 'opt o' + c);
+    o.appendChild(el('span', 'L', c));
+    o.appendChild(el('span', '', cur.options[c]));
+    if (showAnswer) {
+      if (cur.answer === c) { o.classList.add('right'); o.appendChild(el('span', 'ok', '✔ 正確答案')); }
+      else o.classList.add('dim');
+      if (cur.distribution) o.appendChild(el('span', 'cnt', cur.distribution[c] + ' 人'));
+    }
+    g.appendChild(o);
+  });
+  return g;
+}
+function nextOrEnd(d, bar) {
+  if (d.current.isLast) {
+    addBtn(bar, '結束活動', 'primary', function () {
+      confirmBox('確定結束活動並顯示排行？').then(function (ok) { if (ok) call('hostEnd', []); });
+    });
+  } else {
+    addBtn(bar, '下一題 ▶', 'primary', function () { call('hostOpen', [d.nextSeq]); });
+  }
+}
+
+function renderOpen(d, main, bar) {
+  var cur = d.current;
+  main.appendChild(el('div', 'qno', '第 ' + cur.seq + ' 題'));
+  main.appendChild(el('div', 'qtext', cur.text));
+  main.appendChild(opts(cur, false));
+  var info = el('div', 'info');
+  var a = el('span'); a.appendChild(document.createTextNode('已作答 ')); a.appendChild(el('b', '', cur.answeredCount));
+  a.appendChild(document.createTextNode(' / 已進入 ' + d.enteredCount));
+  info.appendChild(a);
+  main.appendChild(info);
+  backBtn(bar, cur.seq === d.questions[0].seq
+    ? '取消出第 ' + cur.seq + ' 題？本題已收到的作答會作廢，回到開始畫面。'
+    : '取消出第 ' + cur.seq + ' 題？本題已收到的作答會作廢，回到上一題。');
+  bar.appendChild(el('div', 'sp'));
+  addBtn(bar, '對答案', 'primary', function () { call('hostReveal', []); });
+}
+
+function renderRevealed(d, main, bar) {
+  var cur = d.current;
+  var sp = el('div', 'split'), left = el('div');
+  left.appendChild(el('div', 'qno', '第 ' + cur.seq + ' 題　已作答 ' + cur.answeredCount + ' 人'));
+  left.appendChild(el('div', 'qtext', cur.text));
+  left.appendChild(opts(cur, true));
+  sp.appendChild(left);
+
+  var list = el('div', 'list');
+  list.appendChild(el('h3', '', '答對名單'));
+  list.appendChild(el('div', 'sub', '答對 ' + cur.correctTotal + ' 人' +
+    (cur.excludedWinners ? '（排除已得獎 ' + cur.excludedWinners + ' 人）' : '') + '，依作答時間排序'));
+  if (!cur.correctList.length) list.appendChild(el('div', 'empty', '沒有可列入的答對者'));
+  cur.correctList.forEach(function (x) {
+    var r = el('div', 'row' + (x.rank <= 3 ? ' top3' : ''));
+    r.appendChild(el('span', 'n', x.rank));
+    r.appendChild(el('span', '', x.name));
+    r.appendChild(el('span', 'e', x.emp));
+    r.appendChild(el('span', 't', (x.elapsed / 1000).toFixed(1) + 's'));
+    list.appendChild(r);
+  });
+  sp.appendChild(list);
+  main.appendChild(sp);
+
+  backBtn(bar, '回到作答中？第 ' + cur.seq + ' 題會重新開放作答。');
+  bar.appendChild(el('div', 'sp'));
+  var none = !cur.correctList.length;
+  addBtn(bar, '依搶答順序抽獎：' + cur.prize + '（前 ' + cur.topN + ' 名抽 ' + cur.count + ' 人）', 'draw',
+    function () { call('hostDraw', ['topN'], 'animate'); }, none);
+  addBtn(bar, '依答對者抽獎：' + cur.prize + '（抽 ' + cur.count + ' 人）', 'draw',
+    function () { call('hostDraw', ['allCorrect'], 'animate'); }, none);
+  nextOrEnd(d, bar);
+}
+
+function renderDrawn(d, main, bar, animate) {
+  var cur = d.current, dr = cur.draw || { winners: [], drawn: 0, requested: cur.count, pool: 0, prize: cur.prize };
+  var box = el('div', 'winner');
+  box.appendChild(el('div', 'pz', '🎉 第 ' + cur.seq + ' 題　獎品：' + dr.prize));
+  main.appendChild(box);
+
+  var finish = function () {
+    box.innerHTML = '';
+    box.appendChild(el('div', 'pz', '🎉 第 ' + cur.seq + ' 題　獎品：' + dr.prize));
+    if (!dr.winners.length) {
+      box.appendChild(el('div', 'roll', '本題無人可抽'));
+    } else {
+      var ns = el('div', 'names');
+      dr.winners.forEach(function (w) {
+        var n = el('div', 'nm', w.name); n.appendChild(el('small', '', w.emp)); ns.appendChild(n);
+      });
+      box.appendChild(ns);
+    }
+    var note = (dr.mode || '') + (dr.topN ? '（前 ' + dr.topN + ' 名）' : '') + '　候選 ' + dr.pool + ' 人';
+    if (dr.winners.length && dr.drawn < dr.requested) note += '　可抽 ' + dr.drawn + ' 人，全數得獎';
+    box.appendChild(el('div', 'note', note));
+  };
+
+  if (animate && dr.winners.length) {
+    var pool = H.lastCorrect.length ? H.lastCorrect : dr.winners.map(function (w) { return w.name; });
+    var roll = el('div', 'roll'); box.appendChild(roll);
+    var i = 0, t0 = Date.now();
+    var iv = setInterval(function () {
+      roll.textContent = pool[i++ % pool.length];
+      if (Date.now() - t0 > 2500) { clearInterval(iv); finish(); }
+    }, 80);
+  } else finish();
+
+  backBtn(bar, '回到對答案畫面？本題抽獎結果會作廢，得獎者恢復資格。');
+  bar.appendChild(el('div', 'sp'));
+  nextOrEnd(d, bar);
+}
+
+function renderEnded(d, main, bar) {
+  main.appendChild(el('div', 'qtext', '活動結束　答對排行'));
+  var list = el('div', 'list rank');
+  (d.ranking || []).forEach(function (s) {
+    var r = el('div', 'row' + (s.rank <= 3 ? ' top3' : ''));
+    r.appendChild(el('span', 'n', s.rank));
+    r.appendChild(el('span', '', s.name));
+    r.appendChild(el('span', 'e', '答對 ' + s.correct + ' 題'));
+    r.appendChild(el('span', 't', (s.total / 1000).toFixed(1) + 's'));
+    list.appendChild(r);
+  });
+  if (!(d.ranking || []).length) list.appendChild(el('div', 'empty', '沒有答對紀錄'));
+  main.appendChild(list);
+  backBtn(bar, '取消結束活動，回到最後一題？');
+}
+
+refresh();
+</script>
+</body>
+</html>

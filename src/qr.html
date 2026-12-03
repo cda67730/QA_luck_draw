@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  body { font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 12px; color: #222; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; position: sticky; top: 0; background: #fff; padding: 6px 0; }
+  .bar .sp { flex: 1; }
+  button { font-family: inherit; font-size: 15px; padding: 9px 16px; border: 0; border-radius: 8px; background: #1f3b73; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .item { border: 1px solid #ddd; border-radius: 10px; padding: 8px; text-align: center; font-size: 14px; }
+  .item img { width: 130px; height: auto; }
+  .item.miss { color: #c62828; background: #fdecea; }
+  .msg { color: #555; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="msg" id="msg">載入名單中…</span>
+  <span class="sp"></span>
+  <button id="zip" disabled>下載 ZIP（每人一張 PNG）</button>
+  <button id="print" disabled>開啟列印版</button>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+var CELL = 8, MARGIN = 4;
+var people = [];
+
+/** 產生含姓名員編的 QR PNG（dataURL） */
+function makePng(p) {
+  var qr = qrcode(0, 'M');
+  qr.addData(p.link);
+  qr.make();
+  var n = qr.getModuleCount(), size = (n + MARGIN * 2) * CELL, textH = 56;
+  var c = document.createElement('canvas');
+  c.width = size; c.height = size + textH;
+  var g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#000';
+  for (var r = 0; r < n; r++) for (var col = 0; col < n; col++) {
+    if (qr.isDark(r, col)) g.fillRect((col + MARGIN) * CELL, (r + MARGIN) * CELL, CELL, CELL);
+  }
+  g.textAlign = 'center';
+  g.font = 'bold 26px sans-serif';
+  g.fillText(p.name, size / 2, size + 14);
+  g.font = '20px sans-serif';
+  g.fillText(p.emp, size / 2, size + 42);
+  return c.toDataURL('image/png');
+}
+
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]/g, '_'); }
+
+function render(list) {
+  people = list;
+  var grid = document.getElementById('grid'), missing = 0;
+  grid.innerHTML = '';
+  list.forEach(function (p) {
+    var d = document.createElement('div');
+    d.className = 'item';
+    if (!p.link) {
+      d.classList.add('miss'); missing++;
+      d.textContent = p.emp + ' ' + p.name + '：尚無連結';
+    } else {
+      p.png = makePng(p);
+      var img = document.createElement('img'); img.src = p.png; img.alt = p.name;
+      d.appendChild(img);
+    }
+    grid.appendChild(d);
+  });
+  var ok = list.length - missing;
+  document.getElementById('msg').textContent = '共 ' + list.length + ' 人，已產生 ' + ok + ' 張' +
+    (missing ? '；' + missing + ' 人尚無連結，請先執行「產生 token 與連結」（需先部署 Web App）' : '');
+  document.getElementById('zip').disabled = !ok;
+  document.getElementById('print').disabled = !ok;
+}
+
+document.getElementById('zip').onclick = function () {
+  var zip = new JSZip();
+  people.forEach(function (p) {
+    if (p.png) zip.file(safeName(p.emp + '_' + p.name) + '.png', p.png.split(',')[1], { base64: true });
+  });
+  zip.generateAsync({ type: 'blob' }).then(function (blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'QRCode.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+};
+
+document.getElementById('print').onclick = function () {
+  var w = window.open('', '_blank');
+  if (!w) { document.getElementById('msg').textContent = '瀏覽器擋住了彈出視窗，請允許後再試'; return; }
+  var cards = people.filter(function (p) { return p.png; }).map(function (p) {
+    return '<div class="c"><img src="' + p.png + '"></div>';
+  }).join('');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>QR Code 列印</title><style>' +
+    '@page{size:A4;margin:10mm}body{margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}' +
+    '.c{border:1px dashed #aaa;padding:3mm;text-align:center;page-break-inside:avoid;height:62mm}' +
+    '.c img{height:100%;max-width:100%}</style></head><body><div class="g">' + cards +
+    '</div><script>window.onload=function(){window.print()}<\/script></body></html>');
+  w.document.close();
+};
+
+google.script.run.withSuccessHandler(render).withFailureHandler(function (e) {
+  document.getElementById('msg').textContent = '讀取失敗：' + (e && e.message);
+}).getQrList();
+</script>
+</body>
+</html>
