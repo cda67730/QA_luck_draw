@@ -63,14 +63,43 @@ Google Apps Script + Google Sheets 做的活動問答抽獎系統。版本 v1.4�
 
 ## 本機測試
 
+在本機模擬 Apps Script 環境（SpreadsheetApp、CacheService 等），不需要 Google 帳號。
+
+### 需要先安裝
+- Node.js 18 以上
+- 瀏覽器測試另外需要 Python 3 與 Playwright：
+  ```bash
+  pip install playwright
+  python -m playwright install chromium
+  ```
+
+### 指令（Windows / Mac / Linux 通用）
+
 ```bash
 npm install
-npm test                 # 伺服器邏輯單元測試（模擬 SpreadsheetApp / CacheService 等）
-npm run serve            # 啟動本機模擬伺服器 http://localhost:8765
-python3 test/e2e.py      # 另開終端機：瀏覽器端到端測試（需要 Python Playwright）
-
-DEMO=1 npm run serve     # 以範例資料 + 示範作答啟動
-python3 test/screenshots.py   # 重新產生 docs/images/ 截圖
+npm test                       # 伺服器邏輯單元測試
 ```
 
-本機伺服器會在 `test/tokens.json` 產生測試用連結代號，主持人頁：`http://localhost:8765/host?key=testkey`。
+瀏覽器端到端測試要開兩個終端機：
+
+```bash
+# 終端機 1
+npm run serve                  # 本機模擬伺服器 http://localhost:8765
+
+# 終端機 2
+python test/e2e.py             # 主持人 + 3 支手機完整流程，截圖存到 test/output/
+```
+
+重新產生 README 截圖：
+
+```bash
+# 終端機 1
+npm run serve:demo             # 示範模式：範例題目與名單，第 1 題已有 15 人作答
+
+# 終端機 2
+python test/screenshots.py     # 覆寫 docs/images/
+```
+
+- 測試開始前會自動重置伺服器狀態，可以重複執行，不必重開伺服器。
+- Mac / Linux 若沒有 `python` 指令，請改用 `python3`。
+- 想手動操作：伺服器啟動後，主持人頁是 `http://localhost:8765/host?key=testkey`；回答者連結的代號在 `test/tokens.json`，網址格式為 `http://localhost:8765/play?t=代號`。

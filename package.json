@@ -5,7 +5,8 @@
   "description": "內部活動即時問答抽獎系統（Google Apps Script + Google Sheets）",
   "scripts": {
     "test": "node test/test.js",
-    "serve": "node test/server.js"
+    "serve": "node test/server.js",
+    "serve:demo": "node test/server.js --demo"
   },
   "devDependencies": {
     "jszip": "3.10.1",

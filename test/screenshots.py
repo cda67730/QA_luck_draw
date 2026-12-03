@@ -1,12 +1,13 @@
-"""產生 README 用的截圖到 docs/images/。先執行：DEMO=1 node test/server.js"""
-import json, os, time
+"""產生 README 用的截圖到 docs/images/。先執行：npm run serve:demo"""
+import json, os, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 B = 'http://localhost:8765'
-HERE = os.path.dirname(__file__)
+HERE = os.path.dirname(os.path.abspath(__file__))
+urllib.request.urlopen(B + '/__reset').read()   # 重置成示範資料，可重複執行
 OUT = os.path.join(HERE, '..', 'docs', 'images')
 os.makedirs(OUT, exist_ok=True)
-toks = json.load(open(os.path.join(HERE, 'tokens.json')))
+toks = json.load(open(os.path.join(HERE, 'tokens.json'), encoding='utf-8'))
 errs = []
 
 def watch(p, name):

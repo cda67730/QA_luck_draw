@@ -5,14 +5,19 @@ const path = require('path');
 const { makeEnv } = require('./mock');
 const { freshSheets } = require('./fixtures');
 
-const DEMO = process.env.DEMO === '1';   // DEMO=1：用初始化範例資料 + 示範作答（截圖用）
-const g = makeEnv(DEMO ? { '工作表1': [[]] } : freshSheets(), { realClock: true });
-g._props.HOST_KEY = 'testkey';
-g._props.WEBAPP_URL = 'http://localhost:8765/exec';
-if (DEMO) g.menuInit();
-g.generateTokens_(null);
-if (DEMO) g.buildDemo_();
-fs.writeFileSync(__dirname + '/tokens.json', JSON.stringify(g._sheets['名單']._data.slice(1).map(r => ({ emp: r[0], name: r[1], token: r[3] }))));
+// 示範模式：node test/server.js --demo（或 npm run serve:demo），用初始化範例資料 + 示範作答
+const DEMO = process.argv.includes('--demo') || process.env.DEMO === '1';
+let g;
+function init() {
+  g = makeEnv(DEMO ? { '工作表1': [[]] } : freshSheets(), { realClock: true });
+  g._props.HOST_KEY = 'testkey';
+  g._props.WEBAPP_URL = 'http://localhost:8765/exec';
+  if (DEMO) g.menuInit();
+  g.generateTokens_(null);
+  if (DEMO) g.buildDemo_();
+  fs.writeFileSync(__dirname + '/tokens.json', JSON.stringify(g._sheets['名單']._data.slice(1).map(r => ({ emp: r[0], name: r[1], token: r[3] }))));
+}
+init();
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const SHIM = `<script>
@@ -43,6 +48,7 @@ function page(file, vars) {
 
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/__reset') { init(); res.setHeader('content-type', 'application/json'); return res.end('{"ok":true}'); }
   if (u.pathname === '/rpc') {
     let body = '';
     req.on('data', c => body += c);
@@ -66,4 +72,4 @@ http.createServer((req, res) => {
   if (u.pathname === '/host') return res.end(page('host.html', { hostKey: u.searchParams.get('key') || '', eventName: ev, appVersion: 'v1.4' }));
   if (u.pathname === '/qr') return res.end(page('qr.html', {}));
   res.statusCode = 404; res.end('404');
-}).listen(8765, () => console.log('listening 8765'));
+}).listen(8765, () => console.log('listening http://localhost:8765' + (DEMO ? '（示範模式）' : '')));
