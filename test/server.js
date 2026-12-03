@@ -5,9 +5,13 @@ const path = require('path');
 const { makeEnv } = require('./mock');
 const { freshSheets } = require('./fixtures');
 
-const g = makeEnv(freshSheets(), { realClock: true });
+const DEMO = process.env.DEMO === '1';   // DEMO=1：用初始化範例資料 + 示範作答（截圖用）
+const g = makeEnv(DEMO ? { '工作表1': [[]] } : freshSheets(), { realClock: true });
 g._props.HOST_KEY = 'testkey';
+g._props.WEBAPP_URL = 'http://localhost:8765/exec';
+if (DEMO) g.menuInit();
 g.generateTokens_(null);
+if (DEMO) g.buildDemo_();
 fs.writeFileSync(__dirname + '/tokens.json', JSON.stringify(g._sheets['名單']._data.slice(1).map(r => ({ emp: r[0], name: r[1], token: r[3] }))));
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -57,7 +61,7 @@ http.createServer((req, res) => {
   if (u.pathname === '/lib/jszip.js') return res.end(fs.readFileSync(__dirname + '/../node_modules/jszip/dist/jszip.min.js'));
   if (u.pathname === '/sheets') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(g._sheets, (k, v) => k === '_data' || !k ? v : (typeof v === 'function' ? undefined : v))); }
   res.setHeader('content-type', 'text/html; charset=utf-8');
-  const ev = '年終尾牙有獎問答';
+  const ev = DEMO ? '年終有獎問答' : '年終尾牙有獎問答';
   if (u.pathname === '/play') return res.end(page('play.html', { token: u.searchParams.get('t') || '', eventName: ev, appVersion: 'v1.4' }));
   if (u.pathname === '/host') return res.end(page('host.html', { hostKey: u.searchParams.get('key') || '', eventName: ev, appVersion: 'v1.4' }));
   if (u.pathname === '/qr') return res.end(page('qr.html', {}));

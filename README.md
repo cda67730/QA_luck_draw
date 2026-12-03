@@ -6,7 +6,26 @@ Google Apps Script + Google Sheets 做的活動問答抽獎系統。版本 v1.4�
 - **主持人頁**：出題、對答案（答對名單依作答時間排序）、依搶答順序或依答對者抽獎、倒退
 - **回答者頁**：每人一個專屬連結 / QR Code，掃了就進入，不用輸入；題目跟著主持人走，答過就鎖定
 
-完整規格見 [SPEC.md](SPEC.md)。
+- 活動負責人與主持人請看 **[操作說明](docs/操作說明.md)**（活動前準備、當天主持流程、給參加者的說明、常見問題）
+- 完整規格見 [SPEC.md](SPEC.md)
+
+## 畫面
+
+### 主持人頁（投影）
+
+| 出題 | 對答案：正確答案＋答對名單（依作答時間） |
+|---|---|
+| ![出題](docs/images/host-question.png) | ![對答案](docs/images/host-reveal.png) |
+| **抽獎結果** | **後台 QR Code 產生器** |
+| ![得獎者](docs/images/host-winner.png) | ![QR 產生器](docs/images/qr-generator.png) |
+
+### 回答者頁（手機）
+
+| 選答案 → 送出 | 對答案後顯示結果 | 主持人出下一題後「下一題」亮起 |
+|---|---|---|
+| <img src="docs/images/phone-answer.png" width="240"> | <img src="docs/images/phone-result.png" width="240"> | <img src="docs/images/phone-next.png" width="240"> |
+
+> 截圖由 `test/screenshots.py` 以本機模擬環境與範例資料產生。
 
 ## 檔案
 
@@ -49,6 +68,9 @@ npm install
 npm test                 # 伺服器邏輯單元測試（模擬 SpreadsheetApp / CacheService 等）
 npm run serve            # 啟動本機模擬伺服器 http://localhost:8765
 python3 test/e2e.py      # 另開終端機：瀏覽器端到端測試（需要 Python Playwright）
+
+DEMO=1 npm run serve     # 以範例資料 + 示範作答啟動
+python3 test/screenshots.py   # 重新產生 docs/images/ 截圖
 ```
 
 本機伺服器會在 `test/tokens.json` 產生測試用連結代號，主持人頁：`http://localhost:8765/host?key=testkey`。
